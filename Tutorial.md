@@ -238,7 +238,7 @@ Check out the package `blockchain` for the full [code](https://github.com/xumarc
 # Cryptocurrency
 
 ## Transactions
-A transaction involves transferring a cheque from one address to another. Here, an address is a hash of a public key, not the key itself. This adds an extra layer of security: even if an attacker can derive private keys from public keys, they must first reverse the hash to recover the public key, making the process more difficult.
+A transaction is like a cheque from one address to another. Here, an address is a hash of a public key, not the key itself. This adds an extra layer of security: even if an attacker can derive private keys from public keys, they must first reverse the hash to recover the public key, making the process more difficult.
 
 In addition we can assign a unique `TxId` to every transaction, by hashing the contents in `TxData`.
 ```go
@@ -354,7 +354,7 @@ func (wallet *Wallet) MakeRegularTransaction(utxoDb *UtxoDb, recvAddress Address
 ```
 These security measures prevent forgery but do not stop double-spending. Double-spending occurs when an attacker sends the same funds in two separate transactions—for example, paying a recipient in one transaction, then quickly spending the same balance in another before the first is confirmed. If successful, the attacker could invalidate the original payment while keeping the received goods or service.
 
-To mitigate double spending, the transactions are committed to a blockchain. The receiver only delivers after the transaction is "buried" under several blocks (confirmations). This force te attacker to pay significant computational cost to invalidate the original transaction.
+To mitigate double spending, the transactions are committed to a blockchain. The receiver only delivers after the transaction is "buried" under several blocks (confirmations). This force the attacker to pay a significant computational cost to invalidate the original transaction.
 ```go
 type Block = blockchain.Block[BlockTransactions]
 type Chain = blockchain.Chain[BlockTransactions]
