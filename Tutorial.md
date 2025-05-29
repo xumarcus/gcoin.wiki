@@ -12,7 +12,7 @@ A blockchain is a distributed, fault-tolerant, append-only, trustless, and permi
 - Permissionless: Anyone can join the network, participate in validation, and submit data.
 - Fault tolerant: The system continues functioning even if some nodes fail or act maliciously (i.e. Byzantine fault).
 
-### Block header
+## Block header
 Let us first define a few structs.
 ```go
 type Hash [32]byte
@@ -86,6 +86,7 @@ func (chain Chain[T]) NextUnmintedBlock(data T) Block[T] {
 }
 ```
 
+## Validation
 As other nodes send blocks to us, we will need to validate if those blocks and their content are consistent. Hence all structs have to implement this `Validated` interface.
 ```go
 type Validated interface {
