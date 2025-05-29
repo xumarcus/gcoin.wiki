@@ -1,11 +1,10 @@
-# Tutorial
 In this tutorial we will code from scratch some of the basic concepts that are needed for a working cryptocurrency. The full project is under 1K LoC.
 
 Unlike [Naivecoin](https://lhartikk.github.io/) we will code in Go. It is statically typed and performant. Most importantly, we can model communication with Go channels instead of WebSockets. Whereas Websockets operate over TCP/IP, adding network stack overhead (headers, latency, connection management) and consuming significant OS resources, Go channels are lightweight and allow large-scale, high-performance simulations.
 
-## Blockchain
+# Blockchain
 
-### Introduction
+## Introduction
 A blockchain is a distributed, fault-tolerant, append-only, trustless, and permissionless database.
 - Distributed: The database is maintained across multiple nodes (computers) in a peer-to-peer network, rather than being stored in a central location. No single entity has full control.
 - Append-only: Data can only be added (in blocks), not modified or deleted.
@@ -104,8 +103,7 @@ func (bh *BlockHeader) Validate() error {
 }
 ```
 
-With this we can validate if the chain is consistent. (See code for full implementation)
-
+With this we can validate if the chain is consistent.
 ```go
 func (chain Chain[T]) Validate() error {
 	for i := range chain {
@@ -142,7 +140,7 @@ func (chain Chain[T]) ValidateBlock(b *Block[T]) error {
 }
 ```
 
-### Sybil resistance
+## Sybil resistance
 To achieve permissionless distributed consensus, the network must impose Sybil-resistant mechanisms that restrict an attacker’s ability to flood the system with malicious nodes. Without such safeguards, a bad actor could easily dominate the network by spawning many malicious nodes.
 
 Bitcoin solves this problem with Proof of Work (PoW), which requires nodes to expend computational effort (hashing) to participate in consensus. This builds on HashCash, an early anti-spam system for email, where senders had to compute a cryptographic puzzle to prove legitimacy. Bitcoin extends this idea with:
@@ -155,7 +153,7 @@ Ethereum later introduced Proof of Stake (PoS), which replaces energy-intensive 
 
 Note: without transactions (and thus fees or rewards), there is no built-in economic incentive for nodes to participate honestly. In such a system, right now the blockchain’s integrity relies entirely on altruistic nodes: participants who follow the rules without personal gain.
 
-### Proof of work
+## Proof of work
 
 The proof of work is the `Nonce` such that the number of leading zeros in `BlockHash` meets the `Target`. Assuming that the hash function (SHA256) is a one-way trapdoor function, the easiest way to find this is to keep incrementing `Nonce`.
 
@@ -172,7 +170,7 @@ func (bh *BlockHeader) Mine() util.Hash {
 }
 ```
 
-### Dynamic difficulty adjustment
+## Dynamic difficulty adjustment
 To maintain a healthy blockchain, new blocks must be added at a steady, predictable rate.
 - If the interval between blocks is too short, then network latency becomes a major factor. The most recent miner gains an unfair advantage because their block propagates faster, increasing the risk of temporary forks (orphaned blocks).
 - If the interval is too long, the chain updates too slowly, harming usability
@@ -207,7 +205,7 @@ func (chain Chain[T]) ComputeTarget(bh *BlockHeader) uint8 {
 
 Note that an attacker can manipulate his timestamp to influence the computed `Target` for all the other nodes. This is important when we introduce transactions and mining rewards later, as the attacker can force the `Target` to drop in order to capture more mining rewards. This is left as exercise to the reader. (Future block past time rule)
 
-### Chain resolution
+## Chain resolution
 With proof of work we can quantify the resources commited to a chain. This is but `Diff` of the last block on the chain, the sum of `2^Block.Target` for each `Block` on the chain.
 
 ```go
@@ -234,11 +232,11 @@ func (node *Node) handleBlock(b c.Block) error {
 	node.protected.chain = chain
 }
 ```
-Check out the package `blockchain` for the full [code](blockchain).
+Check out the package `blockchain` for the full [code](https://github.com/xumarcus/gcoin/blockchain).
 
-## Cryptocurrency
+# Cryptocurrency
 
-### Transactions
+## Transactions
 A transaction involves transferring a cheque from one address to another. Here, an address is a hash of a public key, not the key itself. This adds an extra layer of security: even if an attacker can derive private keys from public keys, they must first reverse the hash to recover the public key, making the process more difficult.
 
 In addition we can assign a unique `TxId` to every transaction, by hashing the contents in `TxData`.
@@ -361,7 +359,7 @@ type Block = blockchain.Block[BlockTransactions]
 type Chain = blockchain.Chain[BlockTransactions]
 ```
 
-### Rewards
+## Rewards
 Appending to the blockchain is costly. On top of this, there is a size limit to every block. Otherwise the resulting network latency gives unfair advantage to the most recent miner. Hence the miner receives a mining reward (`DEFAULT_COINBASE_AMOUNT`), which has the added benefit of increasing the "money" supply. On top of this the miner may charge fees for every transaction he commits to the blockchain. The two rewards are combined into a special transaction called `CoinbaseTransaction`.
 
 Check that its address is also tamper-resistant, as changing it will change the `TxId` and eventually the `innerHash` of the `BlockTransactions`, forcing the attacker to find another `Nonce`.
@@ -391,7 +389,7 @@ func NewCoinbaseTransaction(address Address, amount uint64) CoinbaseTransaction 
 }
 ```
 
-### Transaction relaying
+## Transaction relaying
 Transaction relaying allow those with limiting computing power to carry out transactions by paying fees. The user first broadcasts the transaction to nodes in the network. Nodes will keep these unconfirmed transactions in memory (known as `mempool`). Whenever a node is to mine a block, it includes in the block a set of non-conflicting transactions that maximize total transaction fees.
 ```go
 func (node *Node) prepareNextUnmintedBlock() c.Block {
@@ -404,11 +402,11 @@ func (node *Node) prepareNextUnmintedBlock() c.Block {
 	return node.protected.chain.NextUnmintedBlock(bt)
 }
 ```
-Check out the package `currency` for the full [code](currency).
+Check out the package `currency` for the full [code](https://github.com/xumarcus/gcoin/currency).
 
-## Appendix
+# Appendix
 
-### Simulation
+## Simulation
 
 The project includes a simulation program to help visualize how a cryptocurrency works. The network is a 2D mesh. All nodes are connected within the network, but messages can take up to two hops to reach another node. The channels `rBlock`, `rTxn`, `ssBlock` and `ssTxn` are for nodes to communicate with another through broadcasts. Messages are eventually delivered, in FIFO order.
 
@@ -433,9 +431,9 @@ type Node struct {
 	isStop  atomic.Bool
 }
 ```
-See the full code [here](examples/currency/main.go).
+See the full code [here](https://github.com/xumarcus/gcoin/examples/currency/main.go).
 
-### SegWit
+## SegWit
 
 Bitcoin supports "smart contracts". For example, user A can create a `TxOut` with specific spending conditions—such as requiring both user B and C to approve its use. To unlock this `TxOut`, the `TxIn` in the `TxData` section must include a valid signature known as `scriptSig`, proving that B and C have authorized the spend.
 
