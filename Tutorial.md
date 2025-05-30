@@ -75,10 +75,7 @@ func (chain Chain[T]) NextUnmintedBlock(data T) Block[T] {
 		Nonce:     0,
 		PrevHash:  bh.Hash(),
 		Timestamp: time.Now().UnixMilli()}
-	/* See below for explanation
-	blockHeader.Target = chain.ComputeTarget(&blockHeader)
-	blockHeader.Diff = bh.Diff + (1 << blockHeader.Target)
-	*/
+	// ...
 	return Block[T]{
 		BlockHash:   blockHeader.Hash(),
 		BlockHeader: blockHeader,
@@ -210,27 +207,36 @@ Note that an attacker can manipulate his timestamp to influence the computed `Ta
 With proof of work we can quantify the resources commited to a chain. This is but `Diff` of the last block on the chain, the sum of `2^Block.Target` for each `Block` on the chain.
 
 ```go
-func (bh *BlockHeader) NextBlockHeader(innerHash util.Hash, ancestorTimestamp int64) BlockHeader {
-	cur := BlockHeader { /* ... */ }
-	cur.Target = nextTarget(bh, &cur, ancestorTimestamp)
-	cur.Diff = bh.Diff + (1 << cur.Target)
-	return cur
+func (chain Chain[T]) NextUnmintedBlock(data T) Block[T] {
+	// ...
+	blockHeader := BlockHeader{ /* ... */ }
+	blockHeader.Target = chain.ComputeTarget(&blockHeader)
+	blockHeader.Diff = bh.Diff + (1 << blockHeader.Target)
+	return Block[T]{ /* ... */ }
 }
 ```
 
 When a node observes two competing blockchain forks, it follows a simple rule: switch to the chain with the most accumulated proof-of-work (highest total `Difficulty()`). This ensures the network converges on a single canonical chain. Once we introduce mining rewards, a rational miner that maximizes rewards will switch as blocks on weaker forks risk being orphaned (no reward).
 ```go
 func (node *Node) handleBlock(b c.Block) error {
+	// ...
+
 	if b.BlockHeader.Diff <= node.protected.chain.Difficulty() {
 		return nil
 	}
 
-	chain, err := blockchain.RebuildChain(node.blocks, b)
-	if err != nil {
-		panic(err)
+	if err := node.protected.chain.ValidateNextBlock(&b); err != nil {
+		if chain, err := blockchain.RebuildChain(node.blocks, b); err != nil {
+			return err
+		} else {
+			node.protected.chain = chain
+			node.protected.utxoDb = c.NewUtxoDbFromChain(chain)
+		}
+	} else {
+		node.protected.chain = append(node.protected.chain, b)
+		node.protected.utxoDb.UpdateFromBlockTransactions(&b.Data)
 	}
-
-	node.protected.chain = chain
+	return nil
 }
 ```
 Check out the package `blockchain` for the full [code](https://github.com/xumarcus/gcoin/blockchain).
@@ -252,9 +258,7 @@ type RegularTransaction struct {
 	Witness        Witness
 }
 ```
-To prevent forgery, the sender must digitally sign the transaction. This involves:
-- Proving ownership: The sender provides their public key to demonstrate control over the address funding the transaction.
-- Enabling verification: Others can use this public key to confirm the signature’s validity, ensuring the transaction is authentic and untampered.
+To prevent forgery, the sender must digitally sign the transaction. In a transaction, the sender provides the signature as well as their public key to demonstrate control over the address funding the transaction. Others can use this public key to confirm the signature’s validity, ensuring the transaction is authentic and untampered.
 
 Note that the `Witness` field is not included in computing the hash `TxId`. This is known as [SegWit](#segwit).
 ```go
